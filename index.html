@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IRCap Revival</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --silver:#d4d0c8; --silver-dark:#808080; --silver-light:#ffffff; --face:#c0c0c0;
+    --title-a:#0a246a; --title-b:#3a6ea5;
+    --m0:#ffffff; --m1:#000000; --m2:#00007f; --m3:#009300; --m4:#ff0000; --m5:#7f0000;
+    --m6:#9c009c; --m7:#fc7f00; --m8:#ffd000; --m9:#00c800; --m10:#009393; --m11:#00c8c8;
+    --m12:#1a44ff; --m13:#ff00ff; --m14:#7f7f7f; --m15:#a0a0a0;
+    --log-bg:#fbfbf7;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;}
+  body{
+    font-family:Tahoma,"MS Sans Serif",Verdana,Geneva,sans-serif;font-size:13px;
+    background:#0b7a7a;background-image:linear-gradient(135deg,#0b7a7a,#075e6e);
+    color:#000;display:flex;align-items:center;justify-content:center;padding:10px;overflow:hidden;
+  }
+  .win{
+    width:100%;max-width:940px;height:100%;max-height:640px;background:var(--face);
+    border:2px solid;border-color:var(--silver-light) var(--silver-dark) var(--silver-dark) var(--silver-light);
+    box-shadow:2px 2px 0 rgba(0,0,0,.35);display:flex;flex-direction:column;padding:2px;
+  }
+  .titlebar{
+    height:26px;flex:0 0 auto;background:linear-gradient(90deg,var(--title-a),var(--title-b));
+    color:#fff;font-weight:bold;display:flex;align-items:center;gap:6px;padding:0 4px;
+    text-shadow:1px 1px 0 rgba(0,0,0,.4);user-select:none;
+  }
+  .titlebar .logo{font-family:"Courier New",monospace;font-weight:bold;background:#fff;color:var(--title-a);
+    padding:0 5px;border-radius:2px;font-size:12px;letter-spacing:-1px;}
+  .titlebar .t-title{flex:1;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .titlebar .btns{display:flex;gap:2px;}
+  .titlebar .tb{width:18px;height:16px;line-height:14px;text-align:center;background:var(--face);color:#000;
+    font-weight:bold;font-size:11px;border:1px solid;
+    border-color:var(--silver-light) var(--silver-dark) var(--silver-dark) var(--silver-light);}
+  .menubar{flex:0 0 auto;display:flex;gap:2px;padding:3px 4px;border-bottom:1px solid var(--silver-dark);align-items:center;}
+  .menubar .mi{padding:2px 7px;border:1px solid transparent;}
+  .menubar .spacer{flex:1;}
+  .snd{display:flex;align-items:center;gap:5px;font-size:11px;cursor:pointer;padding:2px 7px;border:1px solid;
+    border-color:var(--silver-light) var(--silver-dark) var(--silver-dark) var(--silver-light);background:var(--face);}
+  .snd.off{opacity:.55;}
+  .body{flex:1 1 auto;display:flex;min-height:0;gap:2px;padding:3px;}
+  .tabs{flex:0 0 118px;display:flex;flex-direction:column;gap:2px;background:var(--silver);
+    border:1px solid;border-color:var(--silver-dark) var(--silver-light) var(--silver-light) var(--silver-dark);
+    padding:3px;overflow-y:auto;}
+  .tabs .lbl{font-size:10px;color:#333;font-weight:bold;padding:2px 3px 3px;text-transform:uppercase;letter-spacing:.5px;}
+  .tab{display:flex;align-items:center;gap:4px;padding:4px 6px;cursor:pointer;font-weight:bold;
+    border:1px solid transparent;color:var(--m2);white-space:nowrap;overflow:hidden;}
+  .tab .dot{width:8px;height:8px;border-radius:50%;background:#3a6ea5;flex:0 0 auto;}
+  .tab.priv{color:var(--m6);}
+  .tab.priv .dot{background:var(--m6);}
+  .tab:hover{background:#e6e3db;}
+  .tab.active{background:#fff;border-color:var(--silver-dark) var(--silver-light) var(--silver-light) var(--silver-dark);}
+  .tab .badge{margin-left:auto;background:var(--m4);color:#fff;font-size:9px;min-width:15px;text-align:center;
+    border-radius:8px;padding:0 4px;font-weight:bold;animation:pulse .9s infinite;}
+  @keyframes pulse{50%{opacity:.4;}}
+  .center{flex:1 1 auto;display:flex;flex-direction:column;min-width:0;gap:2px;}
+  .topic{flex:0 0 auto;background:#fff;padding:3px 6px;font-size:11px;color:#333;border:1px solid;
+    border-color:var(--silver-dark) var(--silver-light) var(--silver-light) var(--silver-dark);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .topic b{color:var(--m2);}
+  .log{flex:1 1 auto;overflow-y:auto;background:var(--log-bg);border:1px solid;
+    border-color:var(--silver-dark) var(--silver-light) var(--silver-light) var(--silver-dark);
+    padding:4px 6px;line-height:1.5;word-wrap:break-word;}
+  .ln{margin:1px 0;}
+  .ln .ts{color:#9a9a8f;font-size:11px;}
+  .ln .nk{font-weight:bold;cursor:pointer;}
+  .ln .nk:hover{text-decoration:underline;}
+  .ln.evt{color:var(--m10);font-style:italic;font-size:12px;}
+  .ln.evt.leave{color:#b06a00;}
+  .ln.action{color:var(--m6);font-style:italic;}
+  .ln.mention{background:#fff6c4;outline:1px solid #e8d060;}
+  .ln.sys{color:var(--m14);font-size:11px;}
+  .emo{display:inline-block;font-size:15px;vertical-align:-2px;}
+  .emo.b{animation:bob .8s ease-in-out infinite;}
+  .emo.s{animation:spin 1.6s linear infinite;}
+  .emo.p{animation:pls .7s ease-in-out infinite;}
+  .emo.w{animation:wob 1.1s ease-in-out infinite;}
+  @keyframes bob{50%{transform:translateY(-3px);}}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  @keyframes pls{50%{transform:scale(1.28);}}
+  @keyframes wob{25%{transform:rotate(-12deg);}75%{transform:rotate(12deg);}}
+  .nicks{flex:0 0 148px;display:flex;flex-direction:column;background:#fff;border:1px solid;
+    border-color:var(--silver-dark) var(--silver-light) var(--silver-light) var(--silver-dark);overflow:hidden;}
+  .nicks .nhead{flex:0 0 auto;background:var(--silver);font-size:10px;font-weight:bold;padding:3px 5px;color:#333;
+    border-bottom:1px solid var(--silver-dark);display:flex;justify-content:space-between;}
+  .nlist{flex:1 1 auto;overflow-y:auto;padding:2px 0;}
+  .nick{display:flex;align-items:center;gap:4px;padding:2px 6px;cursor:pointer;font-weight:bold;white-space:nowrap;}
+  .nick:hover{background:#e8f0ff;}
+  .nick .sym{width:10px;text-align:center;font-weight:bold;color:var(--m3);}
+  .nick .av{width:14px;height:14px;border-radius:2px;flex:0 0 auto;display:inline-flex;align-items:center;
+    justify-content:center;font-size:9px;color:#fff;font-weight:bold;}
+  .inbar{flex:0 0 auto;display:flex;gap:3px;padding:3px;align-items:center;}
+  .iconbtn{width:26px;height:24px;flex:0 0 auto;font-size:14px;cursor:pointer;background:var(--face);
+    border:1px solid;border-color:var(--silver-light) var(--silver-dark) var(--silver-dark) var(--silver-light);
+    display:flex;align-items:center;justify-content:center;}
+  .iconbtn:active,.iconbtn.on{border-color:var(--silver-dark) var(--silver-light) var(--silver-light) var(--silver-dark);}
+  .iconbtn.on{background:#e0ddd4;}
+  #msg{flex:1 1 auto;height:24px;padding:2px 6px;font-family:inherit;font-size:16px;border:1px solid;
+    border-color:var(--silver-dark) var(--silver-light) var(--silver-light) var(--silver-dark);outline:none;min-width:0;}
+  .send{padding:0 12px;height:24px;cursor:pointer;font-weight:bold;background:var(--face);border:1px solid;
+    border-color:var(--silver-light) var(--silver-dark) var(--silver-dark) var(--silver-light);}
+  .send:active{border-color:var(--silver-dark) var(--silver-light) var(--silver-light) var(--silver-dark);}
+  .popup{position:absolute;background:var(--face);border:2px solid;
+    border-color:var(--silver-light) var(--silver-dark) var(--silver-dark) var(--silver-light);
+    box-shadow:2px 2px 0 rgba(0,0,0,.35);padding:5px;display:none;z-index:50;}
+  .popup.show{display:block;}
+  .emogrid{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;width:198px;}
+  .emogrid button{font-size:17px;background:#fff;border:1px solid #bbb;cursor:pointer;height:28px;line-height:1;}
+  .emogrid button:hover{background:#e8f0ff;}
+  .colgrid{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;width:172px;}
+  .colgrid button{width:18px;height:18px;border:1px solid #555;cursor:pointer;padding:0;}
+  .colgrid .none{grid-column:span 8;height:18px;font-size:11px;background:#fff;border:1px solid #999;cursor:pointer;}
+  .log::-webkit-scrollbar,.nlist::-webkit-scrollbar,.tabs::-webkit-scrollbar{width:16px;}
+  .log::-webkit-scrollbar-thumb,.nlist::-webkit-scrollbar-thumb,.tabs::-webkit-scrollbar-thumb{
+    background:var(--face);border:1px solid;border-color:var(--silver-light) var(--silver-dark) var(--silver-dark) var(--silver-light);}
+  .nicktoggle{display:none;}
+  @media(max-width:620px){
+    .tabs{flex-basis:96px;}
+    .nicks{position:absolute;right:3px;top:60px;bottom:34px;z-index:40;display:none;box-shadow:-3px 0 6px rgba(0,0,0,.3);}
+    .nicks.show{display:flex;}
+    .nicktoggle{display:flex;}
+  }
+  /* --- Diálogo de conexión (login) --- */
+  .overlay{position:fixed;inset:0;background:rgba(6,60,60,.55);display:flex;align-items:center;justify-content:center;z-index:500;}
+  .dlg{width:min(92vw,340px);background:var(--face);border:2px solid;
+    border-color:var(--silver-light) var(--silver-dark) var(--silver-dark) var(--silver-light);
+    box-shadow:3px 3px 0 rgba(0,0,0,.4);padding:2px;}
+  .dlg .dbody{padding:14px 14px 12px;display:flex;flex-direction:column;gap:10px;}
+  .dlg label{font-size:11px;font-weight:bold;color:#333;display:block;margin-bottom:3px;}
+  .dlg input{width:100%;height:26px;padding:2px 6px;font-family:inherit;font-size:16px;border:1px solid;
+    border-color:var(--silver-dark) var(--silver-light) var(--silver-light) var(--silver-dark);outline:none;}
+  .dlg .err{color:var(--m4);font-size:11px;min-height:14px;}
+  .dlg .row2{display:flex;justify-content:flex-end;gap:6px;}
+  .dlg .btn{padding:4px 16px;font-weight:bold;cursor:pointer;background:var(--face);border:1px solid;
+    border-color:var(--silver-light) var(--silver-dark) var(--silver-dark) var(--silver-light);font-family:inherit;font-size:13px;}
+  .dlg .btn:active{border-color:var(--silver-dark) var(--silver-light) var(--silver-light) var(--silver-dark);}
+  .dlg .hint{font-size:10px;color:#555;}
+  .conn{font-size:10px;padding:1px 6px;border-radius:8px;background:#e8f5e9;color:#1b5e20;border:1px solid #a5d6a7;}
+  .conn.off{background:#ffebee;color:#b71c1c;border-color:#ef9a9a;}
+</style>
+</head>
+<body>
+
+<!-- ====== Diálogo de conexión ====== -->
+<div class="overlay" id="loginOverlay">
+  <div class="dlg">
+    <div class="titlebar"><span class="logo">IRCap</span><span class="t-title">Conectar a irc.revival.cl</span></div>
+    <div class="dbody">
+      <div>
+        <label for="nickIn">Tu nick</label>
+        <input id="nickIn" maxlength="18" autocomplete="off" placeholder="ej: Gabi_" >
+      </div>
+      <div id="keyRow" style="display:none">
+        <label for="keyIn">Clave de entrada</label>
+        <input id="keyIn" maxlength="40" autocomplete="off" placeholder="la clave del grupo">
+      </div>
+      <div class="err" id="loginErr"></div>
+      <div class="row2"><button class="btn" id="connectBtn">Conectar</button></div>
+      <div class="hint">Sin registro: elige un nick y entra, como en los viejos tiempos.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ====== Ventana principal ====== -->
+<div class="win" id="win" style="visibility:hidden">
+  <div class="titlebar">
+    <span class="logo">IRCap</span>
+    <span class="t-title" id="wtitle">IRCap Revival — conectando…</span>
+    <span class="btns"><span class="conn off" id="connBadge">offline</span></span>
+  </div>
+  <div class="menubar">
+    <span class="mi" id="myNickLbl"></span>
+    <span class="spacer"></span>
+    <span class="nicktoggle iconbtn on" id="nicktoggle" title="Ver usuarios">👥</span>
+    <span class="snd" id="sndtoggle">🔊 Sonidos</span>
+  </div>
+  <div class="body">
+    <div class="tabs" id="tabs"><div class="lbl">Canales</div></div>
+    <div class="center">
+      <div class="topic" id="topic"></div>
+      <div class="log" id="log"></div>
+      <div class="inbar">
+        <div class="iconbtn" id="emobtn" title="Emoticones">😀</div>
+        <div class="iconbtn" id="colbtn" title="Color del texto">🎨</div>
+        <input id="msg" placeholder="Escribe aquí y dale Enter…" maxlength="400" autocomplete="off">
+        <button class="send" id="sendbtn">Enviar</button>
+      </div>
+    </div>
+    <div class="nicks" id="nicks">
+      <div class="nhead"><span id="ncount">0 conectados</span><span>#</span></div>
+      <div class="nlist" id="nlist"></div>
+    </div>
+  </div>
+</div>
+
+<div class="popup" id="emopop"><div class="emogrid" id="emogrid"></div></div>
+<div class="popup" id="colpop"><div class="colgrid" id="colgrid"></div></div>
+
+<script>
+/* ================================================================
+   CONFIGURACIÓN — lo único que tienes que editar tú
+   ================================================================
+   1) Crea tu proyecto en https://supabase.com (gratis)
+   2) Ejecuta setup.sql en el SQL Editor del proyecto
+   3) Pega aquí la URL y la anon key (Settings → API)
+   ================================================================ */
+const SUPABASE_URL  = 'https://vkwxnkxjtudiljbkpbyt.supabase.co';
+const SUPABASE_ANON = 'sb_publishable_mYsjhAlGwjWGy_mJhOihDA_UqoR9to5';
+
+/* Clave de entrada del grupo (opcional).
+   Déjala en '' para entrada libre, o pon una palabra que solo
+   sepan tus amigos. Ojo: es un filtro amistoso, no seguridad dura. */
+const ACCESS_CODE = '';
+
+/* Nicks con @ de operador (visual) */
+const ADMINS = ['Gabi_'];
+
+/* Canales del grupo — edita a gusto */
+const CHANNELS = {
+  '#general': 'Bienvenidos al revival · pásalo bien y sin flood 🐦',
+  '#temuco':  'la novena rejión 🌧️ · tocatas, juntas y completos',
+  '#musica':  'comparte lo que suena · drone, cumbia, lo que sea',
+  '#random':  'lo que no cabe en ningún lado'
+};
+
+/* ================================================================
+   SONIDOS — ganchos listos para tus aves de La Araucanía
+   Pon la ruta del audio en 'file' (ej: 'sonidos/tregul.mp3')
+   y sonará eso en vez del placeholder sintetizado.
+     mention → TREILE / TREGÜL (el centinela)
+     join    → CHUCAO           leave → llamado lejano
+     pm      → CHINCOL (toc toc)  connect → coro de amanecer
+   ================================================================ */
+const SOUNDS = {
+  connect:{file:null, synth(){beep(660,0,.08);beep(990,.08,.09,'square',.06);beep(1240,.17,.1,'square',.05);}},
+  join:   {file:null, synth(){beep(660,0,.08);beep(990,.08,.09);}},
+  leave:  {file:null, synth(){beep(560,0,.09);beep(370,.09,.11);}},
+  mention:{file:null, synth(){beep(1320,0,.07,'square',.11);beep(1320,.12,.09,'square',.11);}},
+  pm:     {file:null, synth(){knock(0);knock(.16);}},
+  msg:    {file:null, synth(){beep(880,0,.02,'sine',.03);}}
+};
+
+/* ================================================================ */
+const MIRC=['#ffffff','#000000','#00007f','#009300','#ff0000','#7f0000','#9c009c','#fc7f00',
+            '#ffd000','#00c800','#009393','#00c8c8','#1a44ff','#ff00ff','#7f7f7f','#a0a0a0'];
+const NICKCOLORS=[2,3,4,6,7,10,12,13,5];
+function nickColor(n){let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))>>>0;return MIRC[NICKCOLORS[h%NICKCOLORS.length]];}
+
+const EMO=[
+  {k:[':)',':-)'],e:'🙂'},{k:[':D',':-D'],e:'😄'},{k:['xD','XD'],e:'😆'},{k:[';)',';-)'],e:'😉'},
+  {k:[':P',':-P',':p'],e:'😛'},{k:[':(',':-('],e:'🙁'},{k:[":'("],e:'😢'},{k:['8)','B)'],e:'😎'},
+  {k:[':O',':o'],e:'😮'},{k:['<3'],e:'❤️'},{k:[':*'],e:'😘'},{k:['^^'],e:'😊'}
+];
+const EMOPICK=['🙂','😄','😆','😉','😛','🙁','😢','😎','😮','❤️','😘','😊','🔥','🎉','🎸','👀','💀','🌙','☕','🍺','🤙','🐦','🌧️','✨'];
+const EMOANIM={'🙂':'b','😄':'b','😆':'p','😉':'w','😛':'w','😎':'b','😮':'p','❤️':'p','😘':'w','😊':'b','🔥':'p','🎉':'s','🎸':'w','👀':'w','💀':'w','🌙':'b','🐦':'w','✨':'p'};
+function emoSpan(e){return `<span class="emo ${EMOANIM[e]||''}">${e}</span>`;}
+
+let ME=null, sb=null, chan=null, online={}; // online: nick -> {color}
+const state={active:'#general',logs:{},unread:{},pms:{}};
+Object.keys(CHANNELS).forEach(c=>{state.logs[c]=[];state.unread[c]=0;});
+
+/* ---------- Audio ---------- */
+let AC=null,sndOn=true;
+function ac(){if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();return AC;}
+function beep(f,t0,dur,type='square',vol=.09){
+  const c=ac(),o=c.createOscillator(),g=c.createGain();
+  o.type=type;o.frequency.setValueAtTime(f,c.currentTime+t0);
+  g.gain.setValueAtTime(0,c.currentTime+t0);
+  g.gain.linearRampToValueAtTime(vol,c.currentTime+t0+.01);
+  g.gain.exponentialRampToValueAtTime(.0001,c.currentTime+t0+dur);
+  o.connect(g);g.connect(c.destination);o.start(c.currentTime+t0);o.stop(c.currentTime+t0+dur+.02);
+}
+function knock(t0){
+  const c=ac(),dur=.09,b=c.createBuffer(1,c.sampleRate*dur,c.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);
+  const s=c.createBufferSource();s.buffer=b;
+  const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=380;
+  const g=c.createGain();g.gain.value=.5;
+  s.connect(f);f.connect(g);g.connect(c.destination);s.start(c.currentTime+t0);
+}
+const _cache={};
+function play(name){
+  if(!sndOn)return;
+  const s=SOUNDS[name];if(!s)return;
+  if(s.file){
+    try{if(!_cache[name])_cache[name]=new Audio(s.file);const a=_cache[name].cloneNode();a.volume=.85;a.play().catch(()=>{});}
+    catch(e){s.synth&&s.synth();}
+  }else if(s.synth){try{s.synth();}catch(e){}}
+}
+
+/* ---------- Utilidades ---------- */
+const $=id=>document.getElementById(id);
+const logEl=()=> $('log');
+function now(ts){const d=ts?new Date(ts):new Date();return `[${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}]`;}
+function esc(s){return (s||'').replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]));}
+function renderMsg(t){
+  let s=esc(t);
+  EMO.forEach(o=>o.k.forEach(k=>{
+    const rx=new RegExp(k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'g');
+    s=s.replace(rx,emoSpan(o.e));
+  }));
+  return s;
+}
+function mentionsMe(text){
+  if(!ME)return false;
+  return new RegExp('(^|\\W)'+ME.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|\\W)','i').test(text);
+}
+
+/* ---------- Render de líneas ---------- */
+function lineFromRow(r){
+  // r: fila de la tabla messages
+  const o={ts:now(r.created_at),nick:r.nick,type:r.type||'msg'};
+  if(r.type==='action'){o.html=esc(r.text);}
+  else if(r.type==='np'){const p=(r.text||'').split(' - ');o.artist=p[0]||'';o.track=p[1]||r.text;}
+  else if(r.type==='sys'){o.html=esc(r.text);}
+  else{o.html=renderMsg(r.text);o.textcolor=r.textcolor||null;o.mention=r.nick!==ME&&mentionsMe(r.text);}
+  return o;
+}
+function appendLine(o){
+  const el=logEl();
+  const near=el.scrollHeight-el.scrollTop-el.clientHeight<60;
+  const div=document.createElement('div');
+  if(o.type==='evt'){
+    div.className='ln evt '+(o.leave?'leave':'');
+    div.innerHTML=`<span class="ts">${o.ts}</span> ${o.leave?'«':'»'} ${o.html}`;
+  }else if(o.type==='action'){
+    div.className='ln action';
+    div.innerHTML=`<span class="ts">${o.ts}</span> * <b style="color:${nickColor(o.nick)}">${o.nick}</b> ${o.html}`;
+  }else if(o.type==='sys'){
+    div.className='ln sys';div.innerHTML=`<span class="ts">${o.ts}</span> ${o.html}`;
+  }else if(o.type==='np'){
+    div.className='ln action';
+    div.innerHTML=`<span class="ts">${o.ts}</span> ♪ <b style="color:${nickColor(o.nick)}">${o.nick}</b> está escuchando: <b>${esc(o.track)}</b> — ${esc(o.artist)}`;
+  }else{
+    if(o.mention)div.className='ln mention';else div.className='ln';
+    const col=nickColor(o.nick);
+    div.innerHTML=`<span class="ts">${o.ts}</span> <span class="nk" style="color:${col}" data-nick="${o.nick}">&lt;${o.nick}&gt;</span> <span style="${o.textcolor?`color:${o.textcolor}`:''}">${o.html}</span>`;
+  }
+  el.appendChild(div);
+  if(near)el.scrollTop=el.scrollHeight;
+}
+function pushLine(key,o){
+  const store=CHANNELS[key]?state.logs[key]:(state.pms[key]=state.pms[key]||[]);
+  store.push(o);
+  if(store.length>400)store.shift();
+  if(key===state.active)appendLine(o);
+}
+function renderLog(){
+  const el=logEl();el.innerHTML='';
+  const data=CHANNELS[state.active]?state.logs[state.active]:(state.pms[state.active]||[]);
+  data.forEach(appendLine);
+  el.scrollTop=el.scrollHeight;
+}
+
+/* ---------- Tabs ---------- */
+function renderTabs(){
+  const t=$('tabs');t.querySelectorAll('.tab,.priv-lbl').forEach(e=>e.remove());
+  Object.keys(CHANNELS).forEach(c=>t.appendChild(mkTab(c,false)));
+  const pmKeys=Object.keys(state.pms);
+  if(pmKeys.length){
+    const l=document.createElement('div');l.className='lbl priv-lbl';l.textContent='Privados';t.appendChild(l);
+    pmKeys.forEach(c=>t.appendChild(mkTab(c,true)));
+  }
+}
+function mkTab(c,isPm){
+  const d=document.createElement('div');
+  d.className='tab '+(isPm?'priv ':'')+(state.active===c?'active':'');
+  d.innerHTML=`<span class="dot"></span><span style="overflow:hidden;text-overflow:ellipsis">${c}</span>`;
+  if(state.unread[c])d.innerHTML+=`<span class="badge">${state.unread[c]}</span>`;
+  d.onclick=()=>switchTo(c);
+  if(isPm){
+    const x=document.createElement('span');
+    x.textContent='✕';x.title='cerrar privado';
+    x.style.cssText='margin-left:auto;padding:0 1px 0 5px;color:#7f0000;font-weight:bold;font-size:11px;';
+    x.onclick=ev=>{ev.stopPropagation();closePM(c);};
+    d.appendChild(x);
+  }
+  return d;
+}
+function switchTo(c){
+  state.active=c;state.unread[c]=0;
+  if(CHANNELS[c]){
+    $('topic').innerHTML=`<b>${c}</b> · ${esc(CHANNELS[c])}`;
+    $('nicks').style.display='';
+    $('wtitle').textContent=`IRCap Revival — [${c}]`;
+    $('msg').placeholder='Escribe aquí y dale Enter…';
+  }else{
+    $('topic').innerHTML=`<b>Privado</b> con ${esc(c)}`;
+    $('nicks').style.display='none';$('nicks').classList.remove('show');
+    $('wtitle').textContent=`IRCap Revival — Privado — ${c}`;
+    $('msg').placeholder=`mensaje a ${c}…`;
+  }
+  renderLog();renderTabs();
+}
+
+/* ---------- Lista de conectados (presencia global) ---------- */
+function renderNicks(){
+  const names=Object.keys(online).sort((a,b)=>{
+    const ra=ADMINS.includes(a)?0:1, rb=ADMINS.includes(b)?0:1;
+    return ra-rb||a.toLowerCase().localeCompare(b.toLowerCase());
+  });
+  const el=$('nlist');el.innerHTML='';
+  names.forEach(n=>{
+    const col=nickColor(n);
+    const d=document.createElement('div');d.className='nick';d.dataset.nick=n;
+    d.innerHTML=`<span class="sym">${ADMINS.includes(n)?'@':''}</span>`+
+      `<span class="av" style="background:${col}">${n[0].toUpperCase()}</span>`+
+      `<span style="color:${col}">${n}</span>`;
+    el.appendChild(d);
+  });
+  $('ncount').textContent=names.length+' conectado'+(names.length===1?'':'s');
+}
+
+/* ---------- Privados ---------- */
+function closePM(nick){
+  delete state.pms[nick];delete state.unread[nick];
+  if(state.active===nick)switchTo('#general');else renderTabs();
+}
+
+/* ---------- Envío ---------- */
+let pendingColor=null;
+async function send(){
+  const inp=$('msg'),raw=inp.value.trim();if(!raw)return;
+  inp.value='';
+  if(AC&&AC.state==='suspended')AC.resume();
+  if(raw.startsWith('/')){cmd(raw);return;}
+  const isPm=!CHANNELS[state.active];
+  const row={
+    channel:isPm?null:state.active,
+    target:isPm?state.active:null,
+    nick:ME,type:'msg',text:raw,textcolor:pendingColor
+  };
+  const {error}=await sb.from('messages').insert(row);
+  if(error){
+    pushLine(state.active,{ts:now(),type:'sys',html:'⚠ no se pudo enviar ('+esc(error.message)+')'});
+  }
+}
+async function cmd(raw){
+  const [c,...r]=raw.slice(1).split(' ');const arg=r.join(' ');const cl=c.toLowerCase();
+  const isPm=!CHANNELS[state.active];
+  if(cl==='me'&&arg){
+    await sb.from('messages').insert({channel:isPm?null:state.active,target:isPm?state.active:null,nick:ME,type:'action',text:arg});
+  }else if(cl==='np'){
+    const t=arg||'(sin especificar)';
+    await sb.from('messages').insert({channel:isPm?null:state.active,target:isPm?state.active:null,nick:ME,type:'np',text:t});
+  }else{
+    pushLine(state.active,{ts:now(),type:'sys',html:`comandos: /me hace-algo · /np Artista - Tema`});
+  }
+}
+
+/* ---------- Recepción ---------- */
+function handleIncoming(r){
+  const o=lineFromRow(r);
+  if(r.target){ // privado
+    const other=r.nick===ME?r.target:r.nick;
+    if(r.nick!==ME&&r.target!==ME)return; // no es para mí
+    if(!state.pms[other])state.pms[other]=[];
+    pushLine(other,o);
+    if(state.active!==other){state.unread[other]=(state.unread[other]||0)+1;renderTabs();}
+    if(r.nick!==ME)play('pm');
+  }else{ // canal
+    if(!CHANNELS[r.channel])return;
+    pushLine(r.channel,o);
+    if(state.active!==r.channel){state.unread[r.channel]=(state.unread[r.channel]||0)+1;renderTabs();}
+    else if(r.nick!==ME){
+      if(o.mention)play('mention');else play('msg');
+    }
+  }
+}
+
+/* ---------- Conexión ---------- */
+async function connect(nick){
+  sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON);
+
+  // Historial reciente (últimos 120 mensajes de canales + mis privados)
+  const {data:hist,error}=await sb.from('messages')
+    .select('*')
+    .or(`target.is.null,target.eq.${nick},nick.eq.${nick}`)
+    .order('created_at',{ascending:false})
+    .limit(120);
+  if(error){throw new Error('No pude leer el historial: '+error.message);}
+  (hist||[]).reverse().forEach(r=>{
+    if(r.target){
+      const other=r.nick===nick?r.target:r.nick;
+      if(r.nick!==nick&&r.target!==nick)return;
+      if(!state.pms[other])state.pms[other]=[];
+      state.pms[other].push(lineFromRow(r));
+    }else if(CHANNELS[r.channel]){
+      state.logs[r.channel].push(lineFromRow(r));
+    }
+  });
+
+  // Suscripción en vivo
+  chan=sb.channel('sala',{config:{presence:{key:nick}}});
+  chan.on('postgres_changes',{event:'INSERT',schema:'public',table:'messages'},p=>handleIncoming(p.new));
+  chan.on('presence',{event:'sync'},()=>{
+    const st=chan.presenceState();
+    const prev=Object.keys(online);
+    online={};
+    Object.keys(st).forEach(k=>{online[k]=st[k][0]||{};});
+    renderNicks();
+    // sonidos de entrada/salida
+    const cur=Object.keys(online);
+    cur.filter(n=>!prev.includes(n)&&n!==ME).forEach(n=>{
+      Object.keys(CHANNELS).forEach(()=>{});
+      pushLine(state.active,{ts:now(),type:'evt',html:`<b>${esc(n)}</b> se ha conectado`});
+      play('join');
+    });
+    prev.filter(n=>!cur.includes(n)&&n!==ME).forEach(n=>{
+      pushLine(state.active,{ts:now(),type:'evt',leave:true,html:`<b>${esc(n)}</b> se ha desconectado`});
+      play('leave');
+    });
+  });
+  await new Promise((res,rej)=>{
+    chan.subscribe(async status=>{
+      if(status==='SUBSCRIBED'){
+        await chan.track({color:nickColor(nick),since:Date.now()});
+        res();
+      }else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'){rej(new Error('No pude conectar al canal en vivo'));}
+    });
+  });
+
+  $('connBadge').textContent='online';$('connBadge').classList.remove('off');
+}
+
+/* ---------- Login ---------- */
+if(ACCESS_CODE)$('keyRow').style.display='';
+$('connectBtn').onclick=doLogin;
+$('nickIn').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+$('keyIn').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+
+async function doLogin(){
+  const errEl=$('loginErr');errEl.textContent='';
+  const nick=$('nickIn').value.trim();
+  if(!/^[\wñÑáéíóúÁÉÍÓÚ\-\[\]]{2,18}$/.test(nick)){errEl.textContent='Nick de 2 a 18 caracteres, sin espacios.';return;}
+  if(ACCESS_CODE&&$('keyIn').value.trim()!==ACCESS_CODE){errEl.textContent='Clave incorrecta.';return;}
+  if(SUPABASE_URL.startsWith('PEGA')){errEl.textContent='Falta configurar Supabase (mira el README).';return;}
+  $('connectBtn').disabled=true;errEl.textContent='Conectando…';
+  try{
+    ME=nick;
+    await connect(nick);
+    $('loginOverlay').style.display='none';
+    $('win').style.visibility='';
+    $('myNickLbl').innerHTML=`nick: <b style="color:${nickColor(nick)}">${esc(nick)}</b>`;
+    switchTo('#general');
+    pushLine('#general',{ts:now(),type:'sys',html:'*** Conectado como <b>'+esc(nick)+'</b>. Haz click en un nick para abrir un privado · /me · /np 🐦'});
+    renderLog();
+    setTimeout(()=>{try{ac();play('connect');}catch(e){}},300);
+  }catch(e){
+    ME=null;$('connectBtn').disabled=false;
+    errEl.textContent=e.message||'No se pudo conectar.';
+  }
+}
+
+/* ---------- UI ---------- */
+$('sendbtn').onclick=send;
+$('msg').addEventListener('keydown',e=>{if(e.key==='Enter')send();});
+$('msg').addEventListener('focus',()=>{if(AC&&AC.state==='suspended')AC.resume();});
+document.addEventListener('click',e=>{
+  const nk=e.target.closest('[data-nick]');
+  if(nk){
+    const n=nk.dataset.nick;if(n===ME)return;
+    if(!state.pms[n])state.pms[n]=[];
+    switchTo(n);
+  }
+});
+$('sndtoggle').onclick=function(){sndOn=!sndOn;this.classList.toggle('off',!sndOn);this.innerHTML=sndOn?'🔊 Sonidos':'🔇 Sonidos';if(sndOn){try{ac().resume&&ac().resume();play('join');}catch(e){}}};
+$('nicktoggle').onclick=()=>$('nicks').classList.toggle('show');
+
+const eg=$('emogrid');
+EMOPICK.forEach(e=>{const b=document.createElement('button');b.innerHTML=e;
+  b.onclick=()=>{const i=$('msg');i.value+=e;i.focus();$('emopop').classList.remove('show');};eg.appendChild(b);});
+$('emobtn').onclick=e=>{e.stopPropagation();togglePop('emopop',$('emobtn'));};
+const cg=$('colgrid');
+const none=document.createElement('button');none.className='none';none.textContent='sin color (negro)';
+none.onclick=()=>{pendingColor=null;$('colbtn').classList.remove('on');$('colpop').classList.remove('show');};
+cg.appendChild(none);
+MIRC.forEach((c,i)=>{if(i===0)return;const b=document.createElement('button');b.style.background=c;
+  b.onclick=()=>{pendingColor=c;$('colbtn').classList.add('on');$('colpop').classList.remove('show');$('msg').focus();};cg.appendChild(b);});
+$('colbtn').onclick=e=>{e.stopPropagation();togglePop('colpop',$('colbtn'));};
+function togglePop(id,anchor){
+  const p=$(id),show=!p.classList.contains('show');
+  document.querySelectorAll('.popup').forEach(x=>x.classList.remove('show'));
+  if(show){const r=anchor.getBoundingClientRect();p.style.left=r.left+'px';p.classList.add('show');
+    p.style.top=(r.top-p.offsetHeight-4)+'px';}
+}
+document.addEventListener('click',e=>{
+  if(!e.target.closest('.popup')&&!e.target.closest('#emobtn')&&!e.target.closest('#colbtn'))
+    document.querySelectorAll('.popup').forEach(x=>x.classList.remove('show'));
+});
+renderTabs();
+</script>
+</body>
+</html>
